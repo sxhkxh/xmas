@@ -22,6 +22,19 @@
       }
     }, 1000);
   }
+  // 兜底：模型初始化在个别手机上会既不成也不报错，20 秒还没起来就明确收场
+  document.addEventListener('click', (event) => {
+    const button = event.target instanceof Element && event.target.closest('[data-action="gesture"]');
+    if (!button) return;
+    setTimeout(() => {
+      const tree = document.querySelector('xmas-tree');
+      const toast = document.querySelector('[data-toast]');
+      if (!tree || tree.dataset.hand !== 'loading') return;
+      delete tree.dataset.hand;
+      button.setAttribute('aria-pressed', 'false');
+      if (toast) toast.textContent = '手势没启动起来：多半是浏览器没给摄像头权限，换 Safari 或 Chrome 试试';
+    }, 20000);
+  }, true);
 })();
 </script><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style>
       @view-transition {
