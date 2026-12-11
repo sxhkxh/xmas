@@ -1,4 +1,51 @@
-<!DOCTYPE html><html lang="zh-CN" id="top" data-medium="screen"><head><link rel="preload" href="music.mp3" as="fetch" crossorigin="anonymous"><script>globalThis.__xmasGiftFile=fetch('gift.json',{cache:'force-cache'}).then(r=>r.ok?r.json():null).catch(()=>null)</script><script>
+<!DOCTYPE html><html lang="zh-CN" id="top" data-medium="screen"><head><script>
+/* 老一点的微信/安卓内置浏览器没有 createImageBitmap，照片会整批静默失败，这里补一个用 canvas 兜底 */
+(function () {
+  if (typeof window.createImageBitmap === 'function') return;
+  // 有些老内核连 ImageBitmap 这个构造器都没有，页面里 `xx instanceof ImageBitmap` 会直接抛错，
+  // 那样整份礼物都会打不开，所以这里补一个占位构造器，让 instanceof 判断能正常通过
+  if (typeof window.ImageBitmap !== 'function') {
+    window.ImageBitmap = function ImageBitmap() {};
+  }
+  const asCanvas = (source, w, h) => {
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(w));
+    canvas.height = Math.max(1, Math.round(h));
+    canvas.getContext('2d').drawImage(source, 0, 0, canvas.width, canvas.height);
+    canvas.close = () => {};
+    return canvas;
+  };
+  window.createImageBitmap = function (source) {
+    return new Promise((resolve, reject) => {
+      const size = (node) => {
+        const w = node.naturalWidth || node.videoWidth || node.width;
+        const h = node.naturalHeight || node.videoHeight || node.height;
+        if (!w || !h) return null;
+        return asCanvas(node, w, h);
+      };
+      const ready = size(source);
+      if (ready) { resolve(ready); return; }
+      let url = null;
+      let source_url = null;
+      if (typeof source === 'string') source_url = source;
+      else if (source instanceof Blob) source_url = url = URL.createObjectURL(source);
+      else { reject(new Error('unsupported source')); return; }
+      const image = new Image();
+      image.decoding = 'sync';
+      image.onload = () => {
+        if (url) URL.revokeObjectURL(url);
+        try { resolve(asCanvas(image, image.naturalWidth, image.naturalHeight)); }
+        catch (error) { reject(error); }
+      };
+      image.onerror = () => {
+        if (url) URL.revokeObjectURL(url);
+        reject(new Error('image decode failed'));
+      };
+      image.src = source_url;
+    });
+  };
+})();
+</script><link rel="preload" href="music.mp3" as="fetch" crossorigin="anonymous"><script>globalThis.__xmasGiftFile=fetch('gift.json',{cache:'force-cache'}).then(r=>r.ok?r.json():null).catch(()=>null)</script><script>
 /* 手机浏览器要摄像头权限时可能一直不弹窗，卡死在"正在唤醒摄像头和手势模型"。给它 12 秒上限，超时按"没有权限"处理，页面就能给出提示 */
 (() => {
   const md = navigator.mediaDevices;
@@ -35,6 +82,20 @@
       if (toast) toast.textContent = '手势没启动起来：多半是浏览器没给摄像头权限，换 Safari 或 Chrome 试试';
     }, 20000);
   }, true);
+  // 浏览器的自动播放策略只认"用户真的碰过屏幕"，所以第一次触屏就替对方把音乐点开
+  let kicks = 0;
+  const kickMusic = () => {
+    if (kicks >= 3) return;
+    const audio = document.querySelector('audio');
+    if (audio && !audio.paused) return;
+    const button = document.querySelector('[data-action="music"]');
+    if (!button) return;
+    kicks += 1;
+    button.click();
+  };
+  ['pointerdown', 'touchstart', 'click'].forEach((type) =>
+    document.addEventListener(type, kickMusic, { capture: true, passive: true }),
+  );
 })();
 </script><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style>
       @view-transition {
