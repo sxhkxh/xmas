@@ -1,4 +1,29 @@
-<!DOCTYPE html><html lang="zh-CN" id="top" data-medium="screen"><head><link rel="preload" href="music.mp3" as="fetch" crossorigin="anonymous"><script>globalThis.__xmasGiftFile=fetch('gift.json',{cache:'force-cache'}).then(r=>r.ok?r.json():null).catch(()=>null)</script><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style>
+<!DOCTYPE html><html lang="zh-CN" id="top" data-medium="screen"><head><link rel="preload" href="music.mp3" as="fetch" crossorigin="anonymous"><script>globalThis.__xmasGiftFile=fetch('gift.json',{cache:'force-cache'}).then(r=>r.ok?r.json():null).catch(()=>null)</script><script>
+/* 手机浏览器要摄像头权限时可能一直不弹窗，卡死在"正在唤醒摄像头和手势模型"。给它 12 秒上限，超时按"没有权限"处理，页面就能给出提示 */
+(() => {
+  const md = navigator.mediaDevices;
+  if (md && typeof md.getUserMedia === 'function') {
+    const raw = md.getUserMedia.bind(md);
+    md.getUserMedia = (constraints) => new Promise((resolve, reject) => {
+      const timer = setTimeout(() => reject(new DOMException('camera request timed out', 'NotAllowedError')), 12000);
+      raw(constraints).then(
+        (stream) => { clearTimeout(timer); resolve(stream); },
+        (error) => { clearTimeout(timer); reject(error); },
+      );
+    });
+  }
+  // 微信内置浏览器基本拿不到摄像头，别让提示停在"正在唤醒"
+  if (/MicroMessenger/i.test(navigator.userAgent)) {
+    setInterval(() => {
+      const tree = document.querySelector('xmas-tree');
+      const toast = document.querySelector('[data-toast]');
+      if (tree && toast && tree.dataset.hand === 'loading') {
+        toast.textContent = '微信里打不开摄像头，请用手机浏览器打开这个链接';
+      }
+    }, 1000);
+  }
+})();
+</script><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style>
       @view-transition {
         navigation: auto;
       }
